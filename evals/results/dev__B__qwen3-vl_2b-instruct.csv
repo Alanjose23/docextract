@@ -1,0 +1,12 @@
+doc_id,doc_correct,line_items,line_items_f1,subtotal,tax,total,error,cost_usd,hosting_usd,latency_s
+cord-dev-000,True,True,1.0,,,True,,0.0,0.004978849573384165,52.71723077700881
+cord-dev-001,False,False,0.0,,,True,,0.0,0.007289221554973079,77.17999293500907
+cord-dev-002,False,False,0.0,False,False,True,,0.0,0.005764482502471947,61.03569708499708
+cord-dev-003,False,False,0.0,False,False,True,,0.0,0.006589839851856071,69.77477490200545
+cord-dev-004,False,False,0.0,False,,False,"RuntimeError: http://localhost:11434/v1 returned 500: {""error"":{""message"":""prediction aborted, token repeat limit reached"",""type"":""api_error"",""param"":null,""code"":null}}
+",0.0,0.0,0.0
+cord-dev-005,False,False,0.4,False,False,True,,0.0,0.005713206450144208,60.49277417799749
+cord-dev-006,True,True,1.0,,,True,,0.0,0.00510155430282256,54.01645732400357
+cord-dev-007,False,False,0.6666666666666666,False,False,False,,0.0,0.004924064390405854,52.13715236900316
+cord-dev-008,False,False,0.0,False,,False,,0.0,0.004568916914310588,48.37676732799446
+cord-dev-009,True,True,1.0,,,True,,0.0,0.007993410708489926,84.63611338401097

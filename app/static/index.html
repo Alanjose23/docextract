@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>docextract: three receipt pipelines side by side</title>
+<style>
+  :root { color-scheme: light dark; --bg: #fff; --fg: #191919; --muted: #666; --line: #ddd; --card: #fafafa;
+          --bad: #b3261e; --bad-bg: #fdecea; --warn-bg: #fff4d6; --accent: #257de0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #191919; --fg: #efefef; --muted: #9c9c9c; --line: #3a3a3a; --card: #222;
+            --bad: #ff8a80; --bad-bg: #3b1d1b; --warn-bg: #3a3020; --accent: #338ced; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; } h2 { font-size: 1.1rem; margin: 32px 0 8px; } h3 { font-size: 1rem; margin: 0; }
+  .muted { color: var(--muted); } .notice { background: var(--warn-bg); padding: 8px 12px; border-radius: 6px; }
+  form.upload { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--accent);
+           background: var(--accent); color: #fff; cursor: pointer; }
+  button.secondary { background: transparent; color: var(--accent); }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .meta { font-size: 0.85rem; color: var(--muted); margin: 2px 0 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; width: 34%; } td.num { font-variant-numeric: tabular-nums; }
+  tr.disagree td, tr.disagree th { background: var(--warn-bg); }
+  .problems { margin: 8px 0 0; padding: 0; list-style: none; }
+  .problems li, .error { color: var(--bad); background: var(--bad-bg); padding: 4px 8px; border-radius: 4px; margin-top: 4px; }
+  .ok { color: var(--muted); margin-top: 8px; font-size: 0.9rem; }
+  .review-item { display: grid; grid-template-columns: minmax(200px, 320px) 1fr; gap: 16px; }
+  .review-item img { width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  .review-item label { display: block; font-size: 0.85rem; margin-top: 6px; }
+  .review-item input, .review-item textarea { width: 100%; font: inherit; padding: 4px 6px; background: var(--bg);
+                                               color: var(--fg); border: 1px solid var(--line); border-radius: 4px; }
+  @media (max-width: 640px) { .review-item { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>docextract</h1>
+  <p class="muted">One receipt, three extraction pipelines: a document model with an LLM mapper (A), a vision model (B), and Tesseract with the same mapper (C).</p>
+  <p class="notice">Please don't upload receipts that show names, card numbers or other personal information. Uploads are processed in memory and are not stored unless a reviewer saves a correction.</p>
+
+  <form class="upload" id="upload">
+    <label for="file">Receipt image (JPEG or PNG, up to 5 MB)</label>
+    <input id="file" name="file" type="file" accept="image/*" required>
+    <button type="submit">Extract</button>
+  </form>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="results" class="grid" aria-label="Pipeline results"></section>
+
+  <h2>Review queue</h2>
+  <p class="muted">Receipts with a failed check, an error, or pipelines that disagree wait here. A saved correction becomes labeled data.</p>
+  <form class="upload" id="queue-form">
+    <label for="token">Review token</label>
+    <input id="token" type="password" autocomplete="off" placeholder="not needed on localhost">
+    <button type="submit" class="secondary">Load queue</button>
+  </form>
+  <p id="queue-status" role="status" aria-live="polite"></p>
+  <section id="queue"></section>
+</main>
+<script>
+const FIELDS = [["merchant_name", "Merchant"], ["merchant_address", "Address"], ["date", "Date"],
+                ["subtotal", "Subtotal"], ["tax", "Tax"], ["total", "Total"]];
+
+// Build elements with text nodes only: model output is untrusted and never becomes HTML.
+function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k === "class" ? el.className = v : el.setAttribute(k, v);
+  for (const c of children.flat(Infinity)) if (c != null) el.append(c instanceof Node ? c : String(c));
+  return el;
+}
+
+function card(name, model, r, disagreements) {
+  const rec = r.receipt || {};
+  const rows = FIELDS.map(([k, label]) => {
+    const off = disagreements.includes(k);
+    return h("tr", off ? {class: "disagree"} : {}, h("th", {scope: "row"}, label),
+             h("td", {class: "num"}, rec[k] ?? "–", off ? " (pipelines disagree)" : ""));
+  });
+  const items = (rec.line_items || []).map(i => h("tr", {}, h("td", {}, i.description), h("td", {class: "num"}, i.quantity ?? ""),
+                                                     h("td", {class: "num"}, i.amount ?? "")));
+  return h("article", {class: "card"},
+    h("h3", {}, `Pipeline ${name}`),
+    h("p", {class: "meta"}, model, h("br"), `$${r.cost_usd.toFixed(5)} · ${r.latency_s.toFixed(1)} s`),
+    r.error ? h("p", {class: "error"}, "✗ ", r.error) : null,
+    h("table", {}, h("tbody", {}, rows)),
+    items.length ? h("table", {"aria-label": "Line items", style: "margin-top:8px"},
+      h("thead", {}, h("tr", {}, h("th", {scope: "col"}, "Item"), h("th", {scope: "col"}, "Qty"), h("th", {scope: "col"}, "Amount"))),
+      h("tbody", {}, items)) : null,
+    r.problems.length ? h("ul", {class: "problems", "aria-label": "Failed checks"}, r.problems.map(p => h("li", {}, "✗ ", p)))
+                      : (r.receipt ? h("p", {class: "ok"}, "✓ All checks passed") : null));
+}
+
+async function errorText(res) {
+  try { return (await res.json()).detail; } catch { return `Request failed (${res.status})`; }
+}
+
+document.getElementById("upload").addEventListener("submit", async e => {
+  e.preventDefault();
+  const status = document.getElementById("status"), out = document.getElementById("results");
+  out.replaceChildren();
+  status.textContent = "Running the three pipelines…";
+  const res = await fetch("/api/extract", {method: "POST", body: new FormData(e.target)});
+  if (!res.ok) { status.textContent = await errorText(res); return; }
+  const data = await res.json();
+  out.replaceChildren(...Object.entries(data.results).map(([p, r]) => card(p, data.models[p], r, data.disagreements)));
+  status.textContent = data.review_id ? "Flagged: sent to the review queue." : "No flags: this receipt would be accepted automatically.";
+});
+
+function headers() {
+  const t = document.getElementById("token").value;
+  return t ? {"X-Review-Token": t} : {};
+}
+
+function reviewForm(item) {
+  const best = ["B", "A", "C"].map(p => item.results[p].receipt).find(Boolean) || {};
+  const inputs = FIELDS.map(([k, label]) => {
+    const id = `${item.id}-${k}`;
+    return [h("label", {for: id}, label), h("input", {id, name: k, value: best[k] ?? ""})];
+  });
+  const itemsId = `${item.id}-items`;
+  const itemsText = (best.line_items || []).map(i => [i.description, i.quantity ?? "", i.amount ?? ""].join(" | ")).join("\n");
+  const textarea = h("textarea", {id: itemsId, name: "line_items", rows: "5"});
+  textarea.value = itemsText;
+  const img = h("img", {alt: `Receipt ${item.id}`});
+  fetch(`/api/review/${item.id}/image`, {headers: headers()}).then(r => r.blob()).then(b => img.src = URL.createObjectURL(b));
+  const form = h("form", {}, inputs,
+    h("label", {for: itemsId}, "Line items, one per line: description | quantity | amount"), textarea,
+    h("p", {}, h("button", {type: "submit"}, "Save correction")));
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const f = new FormData(form), body = {line_items: []};
+    for (const [k] of FIELDS) body[k] = f.get(k).trim() || null;
+    for (const line of f.get("line_items").split("\n").filter(l => l.trim())) {
+      const [description, quantity, amount] = line.split("|").map(s => s.trim());
+      body.line_items.push({description, quantity: quantity || null, amount: amount || null});
+    }
+    const res = await fetch(`/api/review/${item.id}`, {method: "POST", headers: {...headers(), "Content-Type": "application/json"},
+                                                      body: JSON.stringify(body)});
+    document.getElementById("queue-status").textContent = res.ok ? `Saved ${item.id} as labeled data.` : await errorText(res);
+    if (res.ok) form.closest(".card").remove();
+  });
+  const flags = [...item.disagreements.map(d => `pipelines disagree on ${d}`),
+                 ...Object.entries(item.results).flatMap(([p, r]) => [...r.problems.map(x => `${p}: ${x}`), ...(r.error ? [`${p}: ${r.error}`] : [])])];
+  return h("article", {class: "card", style: "margin-bottom:12px"}, h("h3", {}, `Item ${item.id}`),
+    h("ul", {class: "problems"}, flags.map(f => h("li", {}, "✗ ", f))),
+    h("div", {class: "review-item", style: "margin-top:8px"}, img, form));
+}
+
+document.getElementById("queue-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const status = document.getElementById("queue-status"), out = document.getElementById("queue");
+  const res = await fetch("/api/review", {headers: headers()});
+  if (!res.ok) { status.textContent = await errorText(res); out.replaceChildren(); return; }
+  const items = await res.json();
+  status.textContent = items.length ? `${items.length} receipt(s) waiting.` : "The queue is empty.";
+  out.replaceChildren(...items.map(reviewForm));
+});
+</script>
+</body>
+</html>

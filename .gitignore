@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.cache/
+.env
+mlruns/
+mlflow.db
+data/
+# images are re-created by evals/fetch_data.py; the .jsonl splits are committed and frozen
+evals/datasets/images/
+# your own receipts are private: never commit them
+evals/datasets/own*
+.env
+venv/
+.venv/
+__pycache__/

@@ -1,0 +1,15 @@
+run,threshold,review_rate,accepted_accuracy
+A__glm-ocr_q8_0+qwen3_4b-instruct,inf,0.0,0.3
+A__glm-ocr_q8_0+qwen3_4b-instruct,1.5,0.1,0.3333333333333333
+A__glm-ocr_q8_0+qwen3_4b-instruct,1.0,0.4,0.5
+A__glm-ocr_q8_0+qwen3_4b-instruct,0.5,0.7,0.6666666666666666
+A__glm-ocr_q8_0+qwen3_4b-instruct,0.0,1.0,
+B__qwen3-vl_2b-instruct,inf,0.1,0.3333333333333333
+B__qwen3-vl_2b-instruct,1.5,0.3,0.42857142857142855
+B__qwen3-vl_2b-instruct,1.0,0.4,0.3333333333333333
+B__qwen3-vl_2b-instruct,0.5,0.7,0.3333333333333333
+B__qwen3-vl_2b-instruct,0.0,1.0,
+C__qwen3_4b-instruct,inf,0.0,0.1
+C__qwen3_4b-instruct,2.0,0.3,0.14285714285714285
+C__qwen3_4b-instruct,1.5,0.7,0.3333333333333333
+C__qwen3_4b-instruct,0.0,1.0,

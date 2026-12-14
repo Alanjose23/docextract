@@ -1,0 +1,32 @@
+# Manual: 10 dev receipts through the hosted pipelines, so a broken prompt shows up before a paid full run.
+# Hard cap: --budget applies to each run, so the whole job spends at most 2 x budget_usd.
+# Also set a spending limit on the API key itself, on the provider's side.
+name: smoke-eval
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Hosted model for pipelines B and C
+        default: claude-haiku-5-5
+      budget_usd:
+        description: USD cap per pipeline run
+        default: "0.50"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      MLFLOW_DISABLE_AGENT_HINT: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+      - run: uv sync --frozen
+      - run: uv run python evals/fetch_data.py --split dev
+      - run: uv run python evals/run_eval.py --split dev --limit 10 --pipeline B --model "${{ inputs.model }}" --budget "${{ inputs.budget_usd }}"
+      - run: uv run python evals/run_eval.py --split dev --limit 10 --pipeline C --model "${{ inputs.model }}" --budget "${{ inputs.budget_usd }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-results
+          path: evals/results

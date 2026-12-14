@@ -1,0 +1,11 @@
+doc_id,doc_correct,line_items,line_items_f1,subtotal,tax,total,error,cost_usd,hosting_usd,latency_s
+cord-dev-000,False,False,0.0,,,False,,0.0,0.002291734189311117,24.26542082800006
+cord-dev-001,False,False,0.0,,,True,,0.0,0.000732624465222519,7.757200220003142
+cord-dev-002,False,False,0.0,False,False,False,,0.0,0.0026791132027220253,28.367080969997915
+cord-dev-003,False,True,1.0,True,False,True,,0.0,0.0010791571446620866,11.426369767010328
+cord-dev-004,False,False,0.0,False,,False,,0.0,0.0016512100944435387,17.48340099999041
+cord-dev-005,False,False,0.0,False,False,False,,0.0,0.0014640326829176047,15.501522525009932
+cord-dev-006,False,False,0.0,,,False,,0.0,0.0014609257789717557,15.468625894995057
+cord-dev-007,False,False,0.0,False,False,False,,0.0,0.0005802335062770808,6.143648889992619
+cord-dev-008,False,False,0.0,False,,False,,0.0,0.0043094390425341975,45.62935456800915
+cord-dev-009,True,True,1.0,,,True,,0.0,0.0008701375456889865,9.213221072001033
